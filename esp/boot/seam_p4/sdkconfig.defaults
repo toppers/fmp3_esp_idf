@@ -1,0 +1,29 @@
+#  seam-P4: 実 ESP-IDF 2nd-stage bootloader ＋ partition-table を建てるためだけの設定。
+#  アプリ(main/stub_main.c)は焼かない。段4（2026-08-14）。
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+#  実機(M5Stamp ESP32P4)はチップリビジョン v1.3 の初期シリコン。
+#  IDF v5.5.4 既定の最小リビジョンは v3.01(ESP32P4_REV_MIN_301)で v1.3 を弾く。
+#  bootloader 側の chip validity 検査と efuse_init に効く（tools/fmp_loader と同値）。
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+#  **必須**: bootloader が仕込む RTC WDT を無効化する。
+#  IDF アプリならアプリ起動後に自分で止めるが、FMP3 は止めない＝
+#  有効のままだとリブートループになる（方式(a) の fmp_loader も同じ理由で切っている）。
+CONFIG_BOOTLOADER_WDT_ENABLE=n
+
+#  コンソールは内蔵 USB-Serial/JTAG（書込みと同じポート）。bootloader のログもここへ出る。
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+#  **UNICORE にしない**（既定のまま）。理由: bootloader の set_cache_and_start_app は
+#  `#if !CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE` の下でしか core1 の cache bus を
+#  有効化しない（bootloader_utility.c）。seam の FMP3 は flash XIP なので、
+#  将来 core1 を起こす段6 で core1 が flash を読めないと詰む。
+#  （方式(a) の fmp_loader は CONFIG_FREERTOS_UNICORE=y だが、あちらは FMP3 の
+#    text を丸ごと IRAM へ再配置していたので core1 が flash を触らなかった。）

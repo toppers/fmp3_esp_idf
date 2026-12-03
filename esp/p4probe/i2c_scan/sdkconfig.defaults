@@ -1,0 +1,15 @@
+# I2C 実測アプリ（読み取り専用）向け IDF 設定。
+# 骨格は fmp3/target/m5stamp_esp32p4_gcc/tools/fmp_loader/sdkconfig.defaults から
+# 「チップ・コンソール・リビジョン」の 3 点だけを写した。
+# WDT を切る設定は写していない——本アプリは FreeRTOS の上で普通に動くので、
+# ウォッチドッグは効いていてよい（切る理由は FMP3 が core を掌握することだった）。
+
+CONFIG_IDF_TARGET="esp32p4"
+
+# ログもコンソールも内蔵 USB-Serial/JTAG（書込みと同じ口）。
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# 実機（Tab5・Unit PoE-P4・M5Stamp ESP32P4）はいずれもチップリビジョン v1.3。
+# IDF v5.5.4 既定の最小リビジョンは v3.01 で v1.3 を弾くため、<3.0 系を明示選択する。
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y

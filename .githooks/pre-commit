@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#
+# .githooks/pre-commit
+#
+# Only fires if this repo has `core.hooksPath` set to `.githooks`
+# (see CLAUDE.md "fresh clone からビルドするには" — core.hooksPath is a
+# local git config, it is NOT tracked, so every clone must set it once).
+#
+# Keep this file thin: it only wires git to the actual check. The check
+# logic lives in scripts/check_no_secrets.sh so it can be run standalone
+# (e.g. in CI, or by hand) without going through git's hook mechanism.
+
+set -u
+REPO_ROOT=$(git rev-parse --show-toplevel) || exit 1
+exec "$REPO_ROOT/scripts/check_no_secrets.sh"

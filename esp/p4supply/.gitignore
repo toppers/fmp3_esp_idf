@@ -1,0 +1,4 @@
+#  ESP-IDF プロジェクトの生成物（sdkconfig は sdkconfig.defaults からの派生物）。
+build/
+sdkconfig
+sdkconfig.old

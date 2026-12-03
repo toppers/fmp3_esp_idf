@@ -1,0 +1,8 @@
+#  ESP-IDF プロジェクトの生成物（方式(a) の fmp_loader）。
+#  sdkconfig は sdkconfig.defaults から自動生成される派生物なので追跡しない
+#  （上流 sdkconfig.defaults:5 が同じことを述べている）。
+build/
+sdkconfig
+sdkconfig.old
+#  build_fmp3_lib.sh が置く libfmp3.a（CMake の build/ から複製したもの）
+fmp3_build/

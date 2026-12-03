@@ -1,0 +1,557 @@
+@@ -2,15 +2,9 @@
+ #include <sil.h>
+ #include <string.h>
+ #include "kernel_cfg.h"
+-#include "fmp3_sdmmc.h"
+-#include "target_syssvc.h"
+-#define P4SDIO_DEBUG 1
+-#if P4SDIO_DEBUG
+-#include <t_syslog.h>
+-#define DBG(...) syslog(LOG_NOTICE, __VA_ARGS__)
+-#else
+-#define DBG(...) ((void) 0)
+-#endif
++#include "p4sdio_host.h"
++#include "p4sdio_pins.h"
++#include "esp_shim_intr_clic.h"
+ #include "hal/sdmmc_ll.h"
+ #include "hal/sd_types.h"
+ #include "soc/gpio_struct.h"
+@@ -18,23 +12,63 @@
+ #include "soc/cache_struct.h"
+ #include "soc/interrupts.h"
+ #include "sd_protocol_defs.h"
+-#include "esp_intr_alloc.h"
++extern void target_fput_log(char c);
++void
++p4sdio_puts(const char *s)
++{
++if (s == NULL) {
++return;
++}
++(void) loc_cpu();
++while (*s != '\0') {
++target_fput_log(*s++);
++}
++target_fput_log('\n');
++(void) unl_cpu();
++}
++void
++p4sdio_put_kv(const char *k, uint32_t v)
++{
++char buf[12];
++int i = 0;
++(void) loc_cpu();
++while (*k != '\0') {
++target_fput_log(*k++);
++}
++target_fput_log('=');
++if (v == 0U) {
++target_fput_log('0');
++}
++else {
++while ((v != 0U) && (i < 11)) {
++buf[i++] = (char)('0' + (v % 10U));
++v /= 10U;
++}
++while (i > 0) {
++target_fput_log(buf[--i]);
++}
++}
++target_fput_log('\n');
++(void) unl_cpu();
++}
++#define P4SDIO_DEBUG 1
++#if P4SDIO_DEBUG
++#define DBG(s) p4sdio_puts(s)
++#define DBGKV(k, v) p4sdio_put_kv((k), (uint32_t)(v))
++#else
++#define DBG(s) ((void) 0)
++#define DBGKV(k, v) ((void) 0)
++#endif
+ #define HPCLKRST ((hp_sys_clkrst_dev_t *) 0x500E6000UL)
+ #define LPCLKRST ((lp_clkrst_dev_t *) 0x50111000UL)
+ #define GPIOX ((gpio_dev_t *) 0x500E0000UL)
+ #define CACHEX ((cache_dev_t *) 0x3FF10000UL)
+-#define P4SDIO_SLOT 1
+-#define P4SDIO_GPIO_CLK 43U
+-#define P4SDIO_GPIO_CMD 44U
+-#define P4SDIO_GPIO_D0 45U
+-#define P4SDIO_GPIO_D1 46U
+-#define P4SDIO_GPIO_D2 47U
+-#define P4SDIO_GPIO_D3 48U
+-#define P4_INTMTX_CORE0(src) ((uint32_t *)(0x500D6000UL + (src) * 4UL))
+ #define P4_IOMUX_PAD(n) ((uint32_t *)(0x500E1000UL + ((n) + 1U) * 4UL))
+ #define IOMUX_FUN_IE (1UL << 9)
+ #define IOMUX_FUN_WPD (1UL << 7)
+ #define IOMUX_FUN_WPU (1UL << 8)
++#define IOMUX_FUN_DRV_S 10
++#define IOMUX_FUN_DRV_M (0x3UL << IOMUX_FUN_DRV_S)
+ #define IOMUX_MCU_SEL_S 12
+ #define IOMUX_MCU_SEL_M (0x7UL << IOMUX_MCU_SEL_S)
+ #define GPIO_MATRIX_CONST_ZERO 0x3EU
+@@ -48,6 +82,9 @@
+ #define SDIO_RW_BLOCKS_MAX_NBLK ((NDESC * DESC_MAX_SIZE) / P4SDIO_BLOCK_SIZE)
+ #define CMD_TAKEN_TIMEOUT_US 1000000U
+ #define EVENT_TIMEOUT_US (1000U * 1000U)
++#define CACHE_OP_INV (1UL << 0)
++#define CACHE_OP_WB (1UL << 2)
++#define CACHE_SYNC_TIMEOUT_LOOPS 1000000U
+ static void
+ p4_rcc_enable_bus_clock(bool en)
+ {
+@@ -100,72 +137,31 @@
+ static uint32_t s_last_resp;
+ static uint32_t s_last_err;
+ static uint16_t s_rca;
++static uint32_t s_r4;
+ static bool s_wide;
+-#define SDMMC_ISR_DIAG 0
+-#if SDMMC_ISR_DIAG
+-static volatile uint32_t s_isr_total;
+-static volatile uint32_t s_isr_io_slot1;
+-static volatile uint32_t s_isr_other_sd;
+-static volatile uint32_t s_isr_dma;
+-#define ISR_DUMP_PERIOD 20000U
+-static void
+-isr_dbg_puts(const char *s)
+-{
+-while (*s != '\0') {
+-target_fput_log(*s);
+-s++;
+-}
+-}
+-static void
+-isr_dbg_putu(uint32_t v)
+-{
+-char buf[11];
+-int i = 10;
+-buf[10] = '\0';
+-if (v == 0U) {
+-target_fput_log('0');
+-return;
+-}
+-while (v != 0U && i > 0) {
+-buf[--i] = (char) ('0' + (v % 10U));
+-v /= 10U;
+-}
+-isr_dbg_puts(&buf[i]);
+-}
+-static void
+-isr_dbg_putx(uint32_t v)
+-{
+-static const char hex[] = "0123456789abcdef";
+-int i;
+-target_fput_log('0');
+-target_fput_log('x');
+-for (i = 28; i >= 0; i -= 4) {
+-target_fput_log(hex[(v >> i) & 0xFU]);
++volatile uint32_t p4sdio_n_isr;
++volatile uint32_t p4sdio_n_isr_io;
++volatile uint32_t p4sdio_n_cmd;
++volatile uint32_t p4sdio_n_cmd_err;
++int p4sdio_clic_line = -1;
++#define R5_FLAG_ERR_MASK 0xCBU
++volatile uint32_t p4sdio_n_r5;
++volatile uint32_t p4sdio_n_r5_err;
++volatile uint32_t p4sdio_last_r5_flags;
++volatile uint32_t p4sdio_r5_err_or;
++static void
++r5_count(uint32_t resp)
++{
++uint32_t flags = (resp >> 8) & 0xFFU;
++p4sdio_n_r5++;
++p4sdio_last_r5_flags = flags;
++if ((flags & R5_FLAG_ERR_MASK) != 0U) {
++p4sdio_n_r5_err++;
++p4sdio_r5_err_or |= (flags & R5_FLAG_ERR_MASK);
+ }
+ }
+-static void
+-isr_dbg_dump(uint32_t pend, uint32_t dmap)
+-{
+-isr_dbg_puts("\r\n[ISR_STAT] total=");
+-isr_dbg_putu(s_isr_total);
+-isr_dbg_puts(" io_slot1=");
+-isr_dbg_putu(s_isr_io_slot1);
+-isr_dbg_puts(" other_sd=");
+-isr_dbg_putu(s_isr_other_sd);
+-isr_dbg_puts(" dma=");
+-isr_dbg_putu(s_isr_dma);
+-isr_dbg_puts(" last_pend=");
+-isr_dbg_putx(pend);
+-isr_dbg_puts(" last_dmap=");
+-isr_dbg_putx(dmap);
+-isr_dbg_puts("\r\n");
+-}
+-#endif
+ static sdmmc_desc_t s_desc[NDESC] __attribute__((aligned(64)));
+ static uint8_t s_bounce[1536 + 64] __attribute__((aligned(64)));
+-#define CACHE_OP_INV (1UL << 0)
+-#define CACHE_OP_WB (1UL << 2)
+-#define CACHE_SYNC_TIMEOUT_LOOPS 1000000U
+ static ER
+ cache_sync_range(const void *addr, uint32_t size, uint32_t opbit)
+ {
+@@ -204,33 +200,17 @@
+ }
+ }
+ void
+-p4sdio_isr(EXINF exinf)
++p4sdio_isr(void *arg)
+ {
+ uint32_t pend = sdmmc_ll_get_intr_status(s_hw);
+ uint32_t dmap = sdmmc_ll_get_idsts_interrupt_raw(s_hw);
+ bool wake = false;
+-#if SDMMC_ISR_DIAG
+-uint32_t pend_orig = pend;
+-uint32_t dmap_orig = dmap;
+-bool do_dump;
+-#endif
+-(void) exinf;
+-#if SDMMC_ISR_DIAG
+-s_isr_total++;
+-if ((pend_orig & SDMMC_INTMASK_IO_SLOT1) != 0U) {
+-s_isr_io_slot1++;
+-}
+-if ((pend_orig & ~(uint32_t) SDMMC_INTMASK_IO_SLOT1) != 0U) {
+-s_isr_other_sd++;
+-}
+-if (dmap_orig != 0U) {
+-s_isr_dma++;
+-}
+-do_dump = ((s_isr_total % ISR_DUMP_PERIOD) == 0U);
+-#endif
++(void) arg;
++p4sdio_n_isr++;
+ if ((pend & SDMMC_INTMASK_IO_SLOT1) != 0U) {
+ sdmmc_ll_enable_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1, false);
+ sdmmc_ll_clear_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1);
++p4sdio_n_isr_io++;
+ (void) isig_sem(P4SDIO_SEM_IO);
+ pend &= ~(uint32_t) SDMMC_INTMASK_IO_SLOT1;
+ }
+@@ -247,11 +227,6 @@
+ if (wake) {
+ (void) isig_sem(P4SDIO_SEM_EVT);
+ }
+-#if SDMMC_ISR_DIAG
+-if (do_dump) {
+-isr_dbg_dump(pend_orig, dmap_orig);
+-}
+-#endif
+ }
+ static ER
+ wait_cmd_taken(void)
+@@ -376,18 +351,20 @@
+ s_ev_sd = 0U;
+ s_ev_dma = 0U;
+ s_last_err = 0U;
++p4sdio_n_cmd++;
+ ercd = issue_hw_cmd(hc, arg);
+ if (ercd != E_OK) {
+-return(ercd);
+-}
+-if (rk == RESP_NONE) {
+-ercd = wait_sd_events(SDMMC_INTMASK_CMD_DONE, CMD_ERR_MASK, false);
++p4sdio_n_cmd_err++;
+ return(ercd);
+ }
+ ercd = wait_sd_events(SDMMC_INTMASK_CMD_DONE, CMD_ERR_MASK, false);
+ if (ercd != E_OK) {
++p4sdio_n_cmd_err++;
+ return(ercd);
+ }
++if (rk == RESP_NONE) {
++return(E_OK);
++}
+ s_last_resp = s_hw->resp[0];
+ if (p_resp != NULL) {
+ *p_resp = s_last_resp;
+@@ -424,12 +401,13 @@
+ ercd = cache_sync_range(buf, len4, CACHE_OP_WB);
+ }
+ if (ercd != E_OK) {
+-DBG("sdmmc: cache_sync_range(WB) timeout er=%d", (int_t) ercd);
++DBG("P4SDIO NG: cache_sync_range(WB) timeout");
+ return(ercd);
+ }
+ s_ev_sd = 0U;
+ s_ev_dma = 0U;
+ s_last_err = 0U;
++p4sdio_n_cmd++;
+ sdmmc_ll_set_data_transfer_len(s_hw, len4);
+ sdmmc_ll_set_block_size(s_hw, blksiz);
+ sdmmc_ll_set_desc_addr(s_hw, (uint32_t) &s_desc[0]);
+@@ -449,22 +427,21 @@
+ ercd = wait_sd_events(SDMMC_INTMASK_DATA_OVER, DATA_ERR_MASK, true);
+ }
+ if (ercd != E_OK) {
+-DBG("sdmmc: cmd53 fail er=%d ev_sd=%08x ev_dma=%08x",
+-(int_t) ercd, s_ev_sd, s_ev_dma);
+-DBG("sdmmc: resp0=%08x cmdreg=%08x status=%08x tcbcnt=%08x tbbcnt=%08x",
+-s_hw->resp[0], sil_rew_mem((uint32_t *)0x5008302CUL),
+-sil_rew_mem((uint32_t *)0x50083048UL),
+-sil_rew_mem((uint32_t *)0x5008305CUL),
+-sil_rew_mem((uint32_t *)0x50083060UL));
++p4sdio_n_cmd_err++;
++DBG("P4SDIO NG: cmd53 fail");
++DBGKV(" ev_sd", s_ev_sd);
++DBGKV(" ev_dma", s_ev_dma);
++DBGKV(" resp0", s_hw->resp[0]);
+ sdmmc_ll_stop_dma(s_hw);
+ s_hw->ctrl.fifo_reset = 1;
+ return(ercd);
+ }
+ s_last_resp = s_hw->resp[0];
++r5_count(s_last_resp);
+ if (!wr) {
+ ercd = cache_sync_range(buf, len4, CACHE_OP_INV);
+ if (ercd != E_OK) {
+-DBG("sdmmc: cache_sync_range(INV) timeout er=%d", (int_t) ercd);
++DBG("P4SDIO NG: cache_sync_range(INV) timeout");
+ return(ercd);
+ }
+ }
+@@ -478,6 +455,9 @@
+ uint32_t resp;
+ ER ercd;
+ ercd = send_cmd_nodata(SD_IO_RW_DIRECT, arg, RESP_SHORT, false, &resp);
++if (ercd == E_OK) {
++r5_count(resp);
++}
+ if (ercd == E_OK && p_out != NULL) {
+ *p_out = (uint8_t)(resp & 0xFFU);
+ }
+@@ -491,13 +471,43 @@
+ ((addr & 0x1FFFFU) << 9) | (count & 0x1FFU));
+ }
+ static void
++gpio_out_enable(uint32_t gpio)
++{
++if (gpio < 32U) {
++GPIOX->enable_w1ts.enable_w1ts = 1UL << gpio;
++}
++else {
++GPIOX->enable1_w1ts.enable1_w1ts = 1UL << (gpio - 32U);
++}
++}
++void
++p4sdio_gpio_out_set(uint32_t gpio, bool level)
++{
++if (gpio < 32U) {
++if (level) {
++GPIOX->out_w1ts.out_w1ts = 1UL << gpio;
++}
++else {
++GPIOX->out_w1tc.out_w1tc = 1UL << gpio;
++}
++}
++else {
++if (level) {
++GPIOX->out1_w1ts.out1_w1ts = 1UL << (gpio - 32U);
++}
++else {
++GPIOX->out1_w1tc.out1_w1tc = 1UL << (gpio - 32U);
++}
++}
++}
++static void
+ gpio_route_out(uint32_t gpio, uint32_t sig)
+ {
+ GPIOX->func_out_sel_cfg[gpio].out_sel = sig;
+ GPIOX->func_out_sel_cfg[gpio].out_inv_sel = 0;
+ GPIOX->func_out_sel_cfg[gpio].oen_sel = 0;
+ GPIOX->func_out_sel_cfg[gpio].oen_inv_sel = 0;
+-GPIOX->enable1_w1ts.enable1_w1ts = 1UL << (gpio - 32U);
++gpio_out_enable(gpio);
+ }
+ static void
+ gpio_route_in(uint32_t sig, uint32_t gpio_or_const)
+@@ -516,7 +526,22 @@
+ if (input_en) {
+ v |= IOMUX_FUN_IE;
+ }
++#if defined(P4SDIO_PAD_DRV)
++v &= ~IOMUX_FUN_DRV_M;
++v |= ((uint32_t)(P4SDIO_PAD_DRV) << IOMUX_FUN_DRV_S) & IOMUX_FUN_DRV_M;
++#endif
++sil_wrw_mem(P4_IOMUX_PAD(gpio), v);
++}
++void
++p4sdio_gpio_out_init(uint32_t gpio)
++{
++uint32_t v = sil_rew_mem(P4_IOMUX_PAD(gpio));
++v &= ~IOMUX_MCU_SEL_M;
++v |= (1UL << IOMUX_MCU_SEL_S);
+ sil_wrw_mem(P4_IOMUX_PAD(gpio), v);
++GPIOX->func_out_sel_cfg[gpio].out_sel = 256U;
++GPIOX->func_out_sel_cfg[gpio].oen_sel = 0;
++gpio_out_enable(gpio);
+ }
+ static void
+ configure_pins(void)
+@@ -542,30 +567,11 @@
+ gpio_route_in(SD_CARD_WRITE_PRT_2_PAD_IN_IDX, GPIO_MATRIX_CONST_ZERO);
+ gpio_route_in(SD_CARD_INT_N_2_PAD_IN_IDX, GPIO_MATRIX_CONST_ONE);
+ }
+-#define P4SDIO_SLAVE_RST_GPIO 42U
+-void
+-p4sdio_board_slave_reset(void)
+-{
+-uint32_t bit = 1UL << (P4SDIO_SLAVE_RST_GPIO - 32U);
+-uint32_t v;
+-v = sil_rew_mem(P4_IOMUX_PAD(P4SDIO_SLAVE_RST_GPIO));
+-v &= ~IOMUX_MCU_SEL_M;
+-v |= (1UL << IOMUX_MCU_SEL_S);
+-sil_wrw_mem(P4_IOMUX_PAD(P4SDIO_SLAVE_RST_GPIO), v);
+-GPIOX->func_out_sel_cfg[P4SDIO_SLAVE_RST_GPIO].out_sel = 256U;
+-GPIOX->func_out_sel_cfg[P4SDIO_SLAVE_RST_GPIO].oen_sel = 0;
+-GPIOX->enable1_w1ts.enable1_w1ts = bit;
+-GPIOX->out1_w1ts.out1_w1ts = bit;
+-dly_tsk(10U * 1000U);
+-GPIOX->out1_w1tc.out1_w1tc = bit;
+-dly_tsk(10U * 1000U);
+-GPIOX->out1_w1ts.out1_w1ts = bit;
+-dly_tsk(1500U * 1000U);
+-}
+ ER
+ p4sdio_host_init(void)
+ {
+ uint32_t i;
++esp_err_t eerr;
+ ER ercd;
+ p4_rcc_enable_bus_clock(true);
+ p4_rcc_reset_register();
+@@ -596,9 +602,16 @@
+ sdmmc_ll_enable_busy_clear_interrupt(s_hw, false);
+ sdmmc_ll_init_dma(s_hw);
+ configure_pins();
+-sil_wrw_mem(P4_INTMTX_CORE0(SDMMC_INTR_SOURCE), (uint32_t) INTNO_SDMMC);
+-(void) esp_intr_reserve(INTNO_SDMMC, 0);
+-(void) esp_intr_reserve(INTNO_SDMMC, 1);
++eerr = esp_intr_alloc((int) ETS_SDIO_HOST_INTR_SOURCE, 0,
++p4sdio_isr, NULL, NULL);
++if (eerr != ESP_OK) {
++DBGKV("P4SDIO NG: esp_intr_alloc rc", (uint32_t) eerr);
++return(E_SYS);
++}
++{
++int slot = esp_shim_clic_intr_slot_of_source((int) ETS_SDIO_HOST_INTR_SOURCE);
++p4sdio_clic_line = (slot >= 0) ? esp_shim_clic_intr_line_of(slot) : -1;
++}
+ ercd = set_card_clock(400U);
+ if (ercd != E_OK) {
+ return(ercd);
+@@ -619,16 +632,17 @@
+ return(ercd);
+ }
+ ercd = cmd52(true, 0, SD_IO_CCCR_CTL, CCCR_CTL_RES, NULL);
+-DBG("sdmmc: io_reset -> %d (err=%08x)", (int_t) ercd, s_last_err);
++DBGKV("P4SDIO io_reset er", (uint32_t) ercd);
+ dly_tsk(20U * 1000U);
+ ercd = send_cmd_nodata(MMC_GO_IDLE_STATE, 0U, RESP_NONE, true, NULL);
+-DBG("sdmmc: cmd0 -> %d (err=%08x)", (int_t) ercd, s_last_err);
++DBGKV("P4SDIO cmd0 er", (uint32_t) ercd);
+ if (ercd != E_OK) {
+ goto out;
+ }
+ dly_tsk(20U * 1000U);
+ ercd = send_cmd_nodata(SD_IO_SEND_OP_COND, 0U, RESP_SHORT_NOCRC, false, &resp);
+-DBG("sdmmc: cmd5#1 -> %d (err=%08x resp=%08x)", (int_t) ercd, s_last_err, resp);
++DBGKV("P4SDIO cmd5a er", (uint32_t) ercd);
++DBGKV("P4SDIO cmd5a resp", resp);
+ if (ercd != E_OK) {
+ goto out;
+ }
+@@ -644,7 +658,8 @@
+ }
+ dly_tsk(10U * 1000U);
+ }
+-DBG("sdmmc: cmd5#2 -> %d (resp=%08x)", (int_t) ercd, resp);
++s_r4 = resp;
++DBGKV("P4SDIO cmd5b resp", resp);
+ if ((resp & 0x80000000U) == 0U) {
+ ercd = E_TMOUT;
+ goto out;
+@@ -654,7 +669,7 @@
+ goto out;
+ }
+ s_rca = (uint16_t)(resp >> 16);
+-DBG("sdmmc: cmd3 -> rca=%04x", s_rca);
++DBGKV("P4SDIO rca", (uint32_t) s_rca);
+ ercd = send_cmd_nodata(MMC_SELECT_CARD, ((uint32_t) s_rca) << 16,
+ RESP_SHORT, false, &resp);
+ if (ercd != E_OK) {
+@@ -829,6 +844,13 @@
+ }
+ tmo = (TMO) (ms * 1000U);
+ }
++#ifdef P4SDIO_NO_INT_FASTPATH
++SIL_LOC_INT();
++sdmmc_ll_clear_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1);
++sdmmc_ll_enable_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1, true);
++SIL_UNL_INT();
++return(twai_sem(P4SDIO_SEM_IO, tmo));
++#else
+ SIL_LOC_INT();
+ if ((sdmmc_ll_get_interrupt_raw(s_hw) & SDMMC_INTMASK_IO_SLOT1) != 0U) {
+ sdmmc_ll_clear_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1);
+@@ -839,6 +861,7 @@
+ sdmmc_ll_enable_interrupt(s_hw, SDMMC_INTMASK_IO_SLOT1, true);
+ SIL_UNL_INT();
+ return(twai_sem(P4SDIO_SEM_IO, tmo));
++#endif
+ }
+ uint32_t
+ p4sdio_last_resp(void)
+@@ -850,18 +873,24 @@
+ {
+ return(s_last_err);
+ }
++uint16_t
++p4sdio_rca(void)
++{
++return(s_rca);
++}
++uint32_t
++p4sdio_r4(void)
++{
++return(s_r4);
++}
+ #ifndef P4SDIO_HOST_H
+ #define P4SDIO_HOST_H
+ #include <kernel.h>
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include <stddef.h>
+-#define INTNO_SDMMC UINT_C(47)
+-#define INTPRI_SDMMC (-4)
+-#define SDMMC_INTR_SOURCE UINT_C(23)
+ #define P4SDIO_BLOCK_SIZE 512U
+ extern ER p4sdio_host_init(void);
+-extern void p4sdio_board_slave_reset(void);
+ extern ER p4sdio_card_init(uint32_t freq_khz);
+ extern ER p4sdio_read_reg(uint_t func, uint32_t reg, uint8_t *p_val);
+ extern ER p4sdio_write_reg(uint_t func, uint32_t reg, uint8_t val);
+@@ -875,7 +904,19 @@
+ uint32_t nblk, bool addr_fixed);
+ #define P4SDIO_WAIT_FOREVER 0xFFFFFFFFU
+ extern ER p4sdio_wait_int(uint32_t tmout_ms);
+-extern void p4sdio_isr(EXINF exinf);
+ extern uint32_t p4sdio_last_resp(void);
+ extern uint32_t p4sdio_last_err(void);
++extern uint16_t p4sdio_rca(void);
++extern uint32_t p4sdio_r4(void);
++extern volatile uint32_t p4sdio_n_isr;
++extern volatile uint32_t p4sdio_n_isr_io;
++extern volatile uint32_t p4sdio_n_cmd;
++extern volatile uint32_t p4sdio_n_cmd_err;
++extern volatile uint32_t p4sdio_n_r5;
++extern volatile uint32_t p4sdio_n_r5_err;
++extern volatile uint32_t p4sdio_last_r5_flags;
++extern volatile uint32_t p4sdio_r5_err_or;
++extern void p4sdio_puts(const char *s);
++extern void p4sdio_put_kv(const char *k, uint32_t v);
++extern int p4sdio_clic_line;
+ #endif

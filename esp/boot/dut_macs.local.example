@@ -1,0 +1,16 @@
+# 実機の MAC 台帳（テンプレート）
+#
+# このファイルを esp/boot/dut_macs.local へ写し、手元の実機の MAC を
+# 1 行 1 個で書く（`#` 以降はコメント）。dut_macs.local は gitignore 済みで
+# 公開されない。台本は esp/boot/dut_registry.sh の `dut_mac <末尾4桁>` で引く。
+#
+# 台本と文書は板を末尾 2 オクテットで呼ぶ（例: xx:xx:xx:xx:4a:58 → `dut_mac 4a58`）。
+# 台本が要求する末尾 4 桁の板が台帳に無いと、その台本は何もせずに止まる。
+#
+# 例（値は架空）:
+# 02:00:00:00:4a:58   # ESP32-S3-DevKitC-1（実機テスト DUT）
+# 02:00:00:00:73:84   # M5Stack CoreS3
+#
+# MAC 以外の個体識別子は KEY=VALUE で書く（dut_kv KEY で引く）:
+# HUB_SERIAL_DUT=0123456789ABCDEF       # DUT が居る USB ハブ（uhubctl が表示するシリアル）
+# HUB_SERIAL_UNTOUCH=FEDCBA9876543210   # 触ってはいけない板が居るハブ

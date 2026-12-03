@@ -1,0 +1,6 @@
+#  取込み物の repo 内基準（sha256）。自動生成: a1_p4_import_baseline.sh
+#  **手で編集しない。**採り直しは各監査台本の --record-baseline で行う。
+#  書式: <sha256>  <repo ルートからの相対パス>
+ee92360018cb5bdaee5254cce54c59a5ccb6b5f04a95a22bf585098d63b1fa4c  esp/p4sdio/p4sdio_host.c
+a3084146068daeb7c9809bd28d75cf8955e539c00525ffb87032604687f7fbbb  esp/p4sdio/p4sdio_host.h
+12a971d250a6c3cebd91f40b6d9e9290fa4bef2cc3b20a3e933e778158ca1662  esp/p4sdio/IMPORT_DIFF.txt

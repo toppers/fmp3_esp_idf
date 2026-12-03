@@ -1,0 +1,34 @@
+#  供給ビルドの設定（段v-2・2026-08-16）。**この設定で建てた .bin は焼かない。**
+#  ここで決めた値は、採取したコンパイル命令を通じて libpsram.a / libdsi.a の
+#  中身（ダミー長・レイテンシ・分周比・IRAM 配置の要否）を決める。
+
+CONFIG_IDF_TARGET="esp32p4"
+
+#  実機（Tab5・Unit PoE-P4・M5Stamp ESP32P4）はいずれも rev v1.3。
+#  IDF v5.5.4 の既定最小リビジョンは v3.01 なので明示的に <3.0 系を選ぶ。
+#  **PSRAM の 250MHz は !ESP32P4_SELECTS_REV_LESS_V3 が条件**なので、
+#  この 1 行が「200MHz を選ぶ」ことと表裏である
+#  （esp-idf/components/esp_psram/esp32p4/Kconfig.spiram:33-38）。
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+#  ---- flash: seam bootloader（esp/boot/seam_p4/sdkconfig.defaults）と同値にする ----
+#  **重要**: `MSPI_TIMING_FLASH_NEEDS_TUNING` は
+#  `MSPI_TIMING_FLASH_MODULE_CLOCK > 80` で決まる
+#  （esp-idf/.../mspi_timing_tuning/port/esp32p4/mspi_timing_tuning_configs.h:44）。
+#  80M を明示すれば `80 > 80` は偽 ⇒ **flash 側のチューニングは走らない**。
+#  ここを未定義のままにすると 120MHz と見なされ、**XIP 実行中に flash の
+#  クロックを変更して即死する**（S3 で実際に踏んだ罠。
+#  esp/boot/build_psram_lib_espidf_esp32s3.sh のコメント参照）。
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+#  ---- PSRAM: Tab5 は 32MB hex(16 線)・200MHz ----
+#  hex は P4 の唯一の選択肢（Kconfig.spiram:11-17）。200M は既定でもあるが明示する。
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_HEX=y
+CONFIG_SPIRAM_SPEED_200M=y
+
+#  ---- コンソール（採取するコンパイル命令の -D を実機側と揃えるため）----
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

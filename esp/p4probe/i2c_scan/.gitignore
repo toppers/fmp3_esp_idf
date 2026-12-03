@@ -1,0 +1,6 @@
+#  ESP-IDF プロジェクトの生成物。
+#  sdkconfig は sdkconfig.defaults から自動生成される派生物なので追跡しない
+#  （fmp_loader/.gitignore と同じ作法）。
+build/
+sdkconfig
+sdkconfig.old

@@ -1,0 +1,5 @@
+#  取込み物の repo 内基準（sha256）。自動生成: a1_p4_import_baseline.sh
+#  **手で編集しない。**採り直しは各監査台本の --record-baseline で行う。
+#  書式: <sha256>  <repo ルートからの相対パス>
+6bc55f20d35949d405e5fa8108254b3ff243ab5c76b7d6a7569678f91f9bc180  esp/p4hosted/upstream/proto/esp_hosted_rpc.pb-c.c
+7dc7689a48669526a2a2f3e63a19453be11378ed104935ab7ccc23845ec9405e  esp/p4hosted/upstream/proto/esp_hosted_rpc.pb-c.h

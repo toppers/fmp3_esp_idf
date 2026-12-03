@@ -1,0 +1,66 @@
+# ESP32-P4 段2 の対象テスト集合と、svn 側の実績判定
+#
+# 出典: ~/TOPPERS/ESP32/esp32_p4/docs/fmp_test_results.md の付録
+#       「2026-07-18 全 52 件の実行結果（fmp3_3.4 / PRC_NUM=2 / rev v1.3）」
+#       ＝ PASS 44 / DONE 7 / N/A(SKIP) 1 / FAIL 0
+#
+# 書式: <テスト名> <svn 実績の判定>
+#   PASS = check_point 付き完走 / DONE = 計測系の完走 / SKIP = ターゲット非対応の自己スキップ
+#
+# 重要: この表の期待値は**書き換えない**。実測が食い違ったら実測を記録して切り分ける
+#   （非公開作業記録/20260814-p4-stage2/AC.md AC-6）。
+# 重要: 件数を本文へ書き写さない。数える正本はこのファイル:
+#     grep -vc '^#' scripts/p4_test_list_svn52.txt
+#
+test_cpuexc1     PASS
+test_cpuexc2     PASS
+test_cpuexc3     PASS
+test_cpuexc4     PASS
+test_cpuexc5     PASS
+test_cpuexc6     PASS
+test_cpuexc7     PASS
+test_cpuexc8     PASS
+test_cpuexc9     PASS
+test_cpuexc10    SKIP
+test_cyclic1     PASS
+test_dlynse      DONE
+test_dtq1        PASS
+test_exttsk      PASS
+test_flg1        PASS
+test_hrt1        DONE
+test_int1        PASS
+test_malarm1     PASS
+test_mmutex1     PASS
+test_mpf1        PASS
+test_mstress1    DONE
+test_mtrans2     DONE
+test_mtrans3     DONE
+test_mtrans4     DONE
+test_mtrans5     DONE
+test_mtskman1    PASS
+test_mtskman2    PASS
+test_mtskman3    PASS
+test_mutex1      PASS
+test_mutex2      PASS
+test_mutex3      PASS
+test_mutex4      PASS
+test_mutex5      PASS
+test_mutex6      PASS
+test_mutex7      PASS
+test_mutex8      PASS
+test_notify1     PASS
+test_pdq1        PASS
+test_raster1     PASS
+test_raster2     PASS
+test_sem1        PASS
+test_sem2        PASS
+test_spin1       PASS
+test_spinlock1   PASS
+test_subprio1    PASS
+test_subprio2    PASS
+test_subprio3    PASS
+test_suspend1    PASS
+test_sysman1     PASS
+test_sysstat1    PASS
+test_task1       PASS
+test_tmevt1      PASS

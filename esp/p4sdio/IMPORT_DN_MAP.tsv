@@ -1,0 +1,167 @@
+start_line	end_line	hunk_id	kind	dn	note
+1	1	1	HUNK		ハンク見出し1（旧c:2,15 -> 新:2,9）
+2	4	1	CTX		既存include（sil.h/string.h/kernel_cfg.h）、両側同一
+5	5	1	DEL	D-11	旧include fmp3_sdmmc.h の除去。ファイル名変更に伴う機械的差分。IMPORT_PROVENANCE.md 3-3節の表がカバーするが D-1..D-10 のどれにも明記されていない
+6	13	1	DEL	D-6	旧syslog系DBGマクロ一式の除去（target_syssvc.h/t_syslog.h/DBG定義）。D-6=デバッグ出力をsyslogから同期出力へ、の除去側
+14	14	1	ADD	D-11	新include p4sdio_host.h の追加。ファイル名変更に伴う機械的差分（D-n外、上記5行と対）
+15	15	1	ADD	D-1	p4sdio_pins.h の include（D-1=ピン/スロットの外出し、本体）
+16	16	1	ADD	D-3	esp_shim_intr_clic.h の include（D-3=割込み確保をCLICシムへ）
+17	19	1	CTX		既存include（hal/sdmmc_ll.h等）、両側同一
+20	20	2	HUNK		ハンク見出し2（旧c:18,23 -> 新:12,63）
+21	23	2	CTX		既存include、両側同一
+24	24	2	DEL	D-3	esp_intr_alloc.h include の除去（IDFの動的割込みアロケータ経路を使わないことの一部）
+25	63	2	ADD	D-6	同期ログ関数 p4sdio_puts()/p4sdio_put_kv() の新設本体（D-6の追加側の主要部）
+64	71	2	ADD	D-6	P4SDIO_DEBUG / DBG・DBGKV マクロの再定義（p4sdio_puts/put_kvを使う新実装）
+72	75	2	CTX		HPCLKRST等のレジスタベースアドレス定義、両側同一
+76	82	2	DEL	D-1	P4SDIO_SLOT/GPIO_CLK..GPIO_D3 の直書き定義を除去（p4sdio_pins.hへ外出し。D-1本体）
+83	83	2	DEL	D-3	P4_INTMTX_CORE0 直書きマクロの除去（割込みマトリクス直書きをやめる。D-3の一部）
+84	87	2	CTX		P4_IOMUX_PAD等の既存マクロ、両側同一
+88	89	2	ADD	D-5	IOMUX_FUN_DRV_S/M マクロ追加（ドライブ強度の構成値化の準備。D-5本体）
+90	92	2	CTX		IOMUX_MCU_SEL_S等の既存マクロ、両側同一
+93	93	3	HUNK		ハンク見出し3（旧c:48,6 -> 新:82,9）
+94	96	3	CTX		SDIO_RW_BLOCKS_MAX_NBLK等の既存マクロ、両側同一
+97	99	3	ADD	D-12	CACHE_OP_INV/CACHE_OP_WB/CACHE_SYNC_TIMEOUT_LOOPS を上（HPCLKRST節の直後）へ移動した新位置。D-1..D-10のいずれにも明記が無い。176-178行の除去（旧位置）と対で、単純な位置移動（意味変化なし）と判断——ただし判断であり申告ではない
+100	102	3	CTX		static void p4_rcc_enable_bus_clock(bool en) { の関数宣言、両側同一
+103	103	4	HUNK		**要記入**（本段で新しく現れた行）
+104	106	4	CTX		s_last_resp等の静的変数宣言、両側同一
+107	107	4	ADD	D-9	static uint32_t s_r4; の追加（p4sdio_r4()アクセサの裏付けとなる保存先）
+108	108	4	CTX		static bool s_wide; 両側同一
+109	148	4	DEL	D-7	SDMMC_ISR_DIAG 死にコードブロック丸ごと除去（isr_dbg_puts/putu/putx/dumpとフラグ変数群一式。D-7本体、本ハンク最大の塊）
+149	153	4	ADD	D-9	診断カウンタ本体 p4sdio_n_isr/_isr_io/_cmd/_cmd_err と p4sdio_clic_line の新設（D-9本体）
+154	167	4	ADD	D-14	R5計数（D-14）本体: R5_FLAG_ERR_MASK 定義・カウンタ4本・static r5_count() の実装。2026-08-18 段7b-PC-impl で追加
+168	169	4	CTX		**要記入**（本段で新しく現れた行）
+170	187	4	DEL	D-7	SDMMC_ISR_DIAG 死にコードブロック丸ごと除去（isr_dbg_puts/putu/putx/dumpとフラグ変数群一式。D-7本体、本ハンク最大の塊）
+188	189	4	CTX		s_desc/s_bounce バッファ宣言、両側同一
+190	192	4	DEL	D-12	CACHE_OP_INV/WB, CACHE_SYNC_TIMEOUT_LOOPS を旧位置から除去。97-99行の新設と対（同一マクロの位置移動）。D-1..D-10のいずれにも明記が無い
+193	195	4	CTX		cache_sync_range 関数シグネチャ開始、両側同一
+196	196	5	HUNK		**要記入**（本段で新しく現れた行）
+197	199	5	CTX		cache_sync_range閉じ、p4sdio_isr宣言の 'void' 行、両側同一
+200	200	5	DEL	D-3	p4sdio_isr(EXINF exinf) 旧シグネチャの除去
+201	201	5	ADD	D-3	p4sdio_isr(void *arg) 新シグネチャ（esp_intr_alloc互換。D-3本体）
+202	205	5	CTX		ISR本体冒頭（pend/dmap/wake宣言）、両側同一
+206	210	5	DEL	D-7	SDMMC_ISR_DIAG用ローカル変数(pend_orig/dmap_orig/do_dump)の除去
+211	211	5	DEL	D-3	(void) exinf; の除去（旧引数名の未使用抑制、シグネチャ変更に伴う）
+212	224	5	DEL	D-7	ISR内診断カウンタ集計コード(s_isr_total等の加算とdo_dump算出)の除去
+225	225	5	ADD	D-3	(void) arg; 新引数の未使用抑制（D-3の一部）
+226	226	5	ADD	D-9	p4sdio_n_isr++; カウンタ計上
+227	229	5	CTX		IO_SLOT1判定・割込みマスク処理、両側同一
+230	230	5	ADD	D-9	p4sdio_n_isr_io++; カウンタ計上
+231	233	5	CTX		isig_sem(P4SDIO_SEM_IO)呼出し等、両側同一（D-4のSDMMC_SEM_IO->P4SDIO_SEM_IO改名は正規化で吸収済みのためここは差分に出ない）
+234	234	6	HUNK		**要記入**（本段で新しく現れた行）
+235	237	6	CTX		wake判定とisig_sem(P4SDIO_SEM_EVT)、両側同一
+238	242	6	DEL	D-7	ISR末尾の診断ダンプ呼出し(isr_dbg_dump)一式の除去
+243	243	6	CTX		ISR閉じ括弧、両側同一
+244	245	6	CTX		wait_cmd_taken関数宣言の直前context（ハンク7の前置）、両側同一
+246	246	7	HUNK		**要記入**（本段で新しく現れた行）
+247	249	7	CTX		s_ev_sd/s_ev_dma/s_last_err初期化、両側同一
+250	250	7	ADD	D-9	p4sdio_n_cmd++; カウンタ計上
+251	252	7	CTX		issue_hw_cmd呼出しとエラー判定、両側同一
+253	256	7	DEL	D-10	RESP_NONE分岐の旧位置（コマンド発行直後の早期return構造、wait_sd_eventsの重複呼出しを含む）の除去
+257	257	7	ADD	D-9	issue_hw_cmd失敗時の p4sdio_n_cmd_err++; を追加
+258	261	7	CTX		return(ercd)・wait_sd_events呼出し（1箇所化後の共通経路）、両側同一
+262	262	7	ADD	D-9	wait_sd_events失敗時の p4sdio_n_cmd_err++; を追加
+263	264	7	CTX		return(ercd)・閉じ括弧、両側同一
+265	267	7	ADD	D-10	RESP_NONE分岐をwait_sd_eventsの後の1箇所へ統合した新位置（D-10本体）
+268	270	7	CTX		s_last_resp代入とp_resp反映、両側同一
+271	271	8	HUNK		**要記入**（本段で新しく現れた行）
+272	274	8	CTX		cache_sync_range(WB)呼出しとエラー判定、両側同一
+275	275	8	DEL	D-6	printf書式DBGメッセージ(cache_sync_range WB timeout, er=%d)の除去
+276	276	8	ADD	D-6	固定文字列DBGメッセージへ置換（D-6=同期出力方式への統一、書式簡略化を伴う）
+277	281	8	CTX		return(ercd)とs_ev_sd等の再初期化、両側同一
+282	282	8	ADD	D-9	p4sdio_n_cmd++; カウンタ計上（CMD53発行前）
+283	285	8	CTX		sdmmc_ll_set_data_transfer_len等のDMA設定、両側同一
+286	286	9	HUNK		**要記入**（本段で新しく現れた行）
+287	289	9	CTX		wait_sd_events(DATA_OVER)呼出しとエラー判定、両側同一
+290	296	9	DEL	D-6	printf書式DBGメッセージ(cmd53 fail、ev_sd/ev_dma、resp0/cmdreg/status/tcbcnt/tbbcntのレジスタ一括ダンプ)一式の除去
+297	297	9	ADD	D-9	p4sdio_n_cmd_err++; カウンタ計上（CMD53失敗時）
+298	301	9	ADD	D-6	DBGKV系メッセージへ置換（cmd53 fail / ev_sd / ev_dma / resp0 の4項目のみ。注: 旧実装が出していた cmdreg/status/tcbcnt/tbbcnt の4レジスタ読み出しは復元されていない——D-6の申告文は出力『手段』の変更としか書いておらず、出力『項目』の削減までは明記していない。実害の有無は未検証・本段の射程外）
+302	304	9	CTX		sdmmc_ll_stop_dma/fifo_reset/return、両側同一
+305	306	9	CTX		**要記入**（本段で新しく現れた行）
+307	307	9	ADD	D-14	send_cmd_data（CMD53）応答の R5 フラグ計数呼出し。戻り値・制御流は変えない
+308	310	9	CTX		cache_sync_range(INV)呼出しとエラー判定、両側同一
+311	311	9	DEL	D-6	printf書式DBGメッセージ(cache_sync_range INV timeout, er=%d)の除去
+312	312	9	ADD	D-6	固定文字列DBGメッセージへ置換
+313	315	9	CTX		return(ercd)と閉じ括弧、両側同一
+316	316	10	HUNK		**要記入**（本段で新しく現れた行）
+317	319	10	CTX		**要記入**（本段で新しく現れた行）
+320	322	10	ADD	D-14	cmd52（CMD52）応答の R5 フラグ計数呼出し。ercd==E_OK の分岐を1つ足しただけで戻り値は不変
+323	325	10	CTX		**要記入**（本段で新しく現れた行）
+326	326	11	HUNK		**要記入**（本段で新しく現れた行）
+327	329	11	CTX		p4sdio_send_cmd53マクロ末尾とstatic void宣言、両側同一
+330	338	11	ADD	D-2	gpio_out_enable() 新設（GPIO<32/>=32両バンク対応ヘルパ。D-2本体）
+339	349	11	ADD	D-2	p4sdio_gpio_out_set() 新設・前半（gpio<32側の出力レベル設定）
+350	358	11	ADD	D-2	p4sdio_gpio_out_set() 新設・後半（gpio>=32側の出力レベル設定）
+359	359	11	ADD	D-13	'static void' 行の挿入。diffアルゴリズムの境界ずれによる見かけ上の追加と判断——実ソース(p4sdio_host.c:703)で確認すると gpio_route_out の直前に元々ある宣言と同一であり、意味変化はない。D-1..D-10に明記は無い
+360	365	11	CTX		gpio_route_out関数本体（func_out_sel_cfg設定部）、両側同一
+366	366	11	DEL	D-2	enable1_w1ts直書き(1<<(gpio-32))の除去（GPIO<32で未定義シフトになるバグの温床。D-2が修正する対象そのもの）
+367	367	11	ADD	D-2	gpio_out_enable(gpio) 呼出しへ置換（D-2本体）
+368	370	11	CTX		gpio_route_out閉じとgpio_route_in宣言、両側同一
+371	371	12	HUNK		**要記入**（本段で新しく現れた行）
+372	374	12	CTX		iomux_config内のinput_en判定、両側同一
+375	378	12	ADD	D-5	P4SDIO_PAD_DRV定義時のドライブ強度書き換え本体（D-5本体）
+379	380	12	ADD	D-13	sil_wrw_mem呼出し+閉じ括弧の挿入。diffアルゴリズムの境界ずれによる見かけ上の追加と判断——実ソース(p4sdio_host.c:732)で確認するとiomux_config関数の末尾と同一内容であり、意味変化はない
+381	386	12	ADD	D-2	p4sdio_gpio_out_init() 新設・前半（IOMUX設定部）。ソースコメント(p4sdio_host.c:741)は本関数をD-8の一部（リセット線のGPIO出力構成）と明記——D-2のGPIOヘルパ群とD-8の両方に関係する
+387	387	12	CTX		sil_wrw_mem(P4_IOMUX_PAD(gpio), v); 呼出し、両側同一（353-354のUNDOCと対をなす箇所）
+388	390	12	ADD	D-2	p4sdio_gpio_out_init() 新設・後半（func_out_sel_cfg設定とgpio_out_enable呼出し）
+391	393	12	CTX		p4sdio_gpio_out_init閉じ括弧と static void configure_pins(void) 宣言、両側同一
+394	394	13	HUNK		**要記入**（本段で新しく現れた行）
+395	397	13	CTX		configure_pins内の残り2本のgpio_route_in呼出し、両側同一
+398	417	13	DEL	D-8	p4sdio_board_slave_reset() 関数全体の除去（p4sdio_board.cへ分離。D-8本体）。冒頭のP4SDIO_SLAVE_RST_GPIO直書き定義（D-1の一部でもある）も同時に除去
+418	419	13	CTX		p4sdio_host_init関数宣言の開始（ER / p4sdio_host_init(void)）、両側同一
+420	421	13	CTX		p4sdio_host_init開き括弧と uint32_t i; 宣言、両側同一
+422	422	13	ADD	D-3	esp_err_t eerr; 変数宣言の追加（esp_intr_alloc()の戻り値受け。D-3の一部）
+423	425	13	CTX		ER ercd; 宣言と p4_rcc_enable_bus_clock/reset_register 呼出し、両側同一
+426	426	14	HUNK		**要記入**（本段で新しく現れた行）
+427	429	14	CTX		sdmmc_ll_enable_busy_clear_interrupt等の初期化呼出し、両側同一
+430	432	14	DEL	D-3	割込みマトリクス直書き(sil_wrw_mem)とesp_intr_reserve()x2呼出しの除去（D-3本体）
+433	438	14	ADD	D-3	esp_intr_alloc()呼出しへ置換（C-1 CLICシム経由。D-3本体）
+439	442	14	ADD	D-9	p4sdio_clic_line への割当（診断口。esp_shim_clic_intr_slot_of_source/line_of経由）
+443	445	14	CTX		set_card_clock(400U)呼出しとエラー判定、両側同一
+446	446	15	HUNK		**要記入**（本段で新しく現れた行）
+447	449	15	CTX		cmd52(io_reset)呼出し、両側同一
+450	450	15	DEL	D-6	printf書式DBG(io_reset -> %d, err=%08x)の除去
+451	451	15	ADD	D-6	DBGKVへ置換（D-6本体）
+452	453	15	CTX		dly_tsk(20ms)とcmd0(MMC_GO_IDLE_STATE)呼出し、両側同一
+454	454	15	DEL	D-6	printf書式DBG(cmd0 -> %d, err=%08x)の除去
+455	455	15	ADD	D-6	DBGKVへ置換
+456	460	15	CTX		cmd0エラー判定、dly_tsk、cmd5#1(SD_IO_SEND_OP_COND)呼出し、両側同一
+461	461	15	DEL	D-6	printf書式DBG(cmd5#1 -> %d, err/resp)の除去
+462	463	15	ADD	D-6	DBGKVへ置換（er/respの2行に分割）
+464	466	15	CTX		cmd5#1エラー判定、両側同一
+467	467	16	HUNK		**要記入**（本段で新しく現れた行）
+468	470	16	CTX		cmd5#2リトライループ末尾、両側同一
+471	471	16	DEL	D-6	printf書式DBG(cmd5#2 -> %d, resp=%08x)の除去
+472	472	16	ADD	D-9	s_r4 = resp; 保存（p4sdio_r4()アクセサの裏付け。D-9の一部）
+473	473	16	ADD	D-6	DBGKVへ置換（D-6本体）
+474	476	16	CTX		resp bit31判定とE_TMOUT分岐、両側同一
+477	477	17	HUNK		**要記入**（本段で新しく現れた行）
+478	480	17	CTX		goto out; s_rca代入、両側同一
+481	481	17	DEL	D-6	printf書式DBG(cmd3 -> rca=%04x)の除去
+482	482	17	ADD	D-6	DBGKVへ置換
+483	485	17	CTX		send_cmd_nodata(MMC_SELECT_CARD)呼出し、両側同一
+486	486	18	HUNK		**要記入**（本段で新しく現れた行）
+487	489	18	CTX		**要記入**（本段で新しく現れた行）
+490	496	18	ADD	D-15	§31 先読み fast path を無効化するフック（既定OFF）の #ifdef 側＝「壊した版」の本体。ON にすると待つ前に IO_SLOT1 を無条件クリアする移植元の欠陥を再現する
+497	499	18	CTX		**要記入**（本段で新しく現れた行）
+500	500	19	HUNK		**要記入**（本段で新しく現れた行）
+501	503	19	CTX		**要記入**（本段で新しく現れた行）
+504	504	19	ADD	D-15	同フックの #endif
+505	507	19	CTX		**要記入**（本段で新しく現れた行）
+508	508	20	HUNK		**要記入**（本段で新しく現れた行）
+509	511	20	CTX		p4sdio_last_err()関数本体、両側同一
+512	521	20	ADD	D-9	p4sdio_rca()/p4sdio_r4() アクセサ関数の新設（D-9の一部。診断カウンタそのものではなくアクセサだが、ソース側D-9注記『等』が指す範囲と解釈）
+522	527	20	CTX		p4sdio_host.h 本体の開始（#ifndef P4SDIO_HOST_H ガード節と基本include）。IMPORT_DIFF.txtは.cと.hの正規化結果を連結して1本の差分として扱っているため、ここでファイル境界をまたぐ
+528	530	20	DEL	D-3	INTNO_SDMMC/INTPRI_SDMMC/SDMMC_INTR_SOURCE の直書き定義の除去。D-1（ピン/スロットの外出し）とも重なるが、実質は割込みソースの管理をD-3のCLICシム利用者表へ委ねたことによる除去なのでD-3を主とする
+531	532	20	CTX		P4SDIO_BLOCK_SIZE定義とp4sdio_host_init宣言、両側同一
+533	533	20	DEL	D-8	p4sdio_board_slave_reset() のextern宣言の除去（関数本体がp4sdio_board.cへ分離されたため。D-8本体）
+534	536	20	CTX		p4sdio_card_init/read_reg/write_reg宣言、両側同一
+537	537	21	HUNK		**要記入**（本段で新しく現れた行）
+538	540	21	CTX		nblk/addr_fixed引数宣言とP4SDIO_WAIT_FOREVER定義、両側同一
+541	541	21	DEL	D-3	p4sdio_isr(EXINF exinf) のextern宣言の除去（ISR登録がesp_intr_alloc経由になり、cfgからの直接参照が不要になったため。D-3本体）
+542	543	21	CTX		p4sdio_last_resp/last_err宣言、両側同一
+544	545	21	ADD	D-9	p4sdio_rca()/p4sdio_r4() のextern宣言を追加
+546	549	21	ADD	D-9	診断カウンタ4本(n_isr/n_isr_io/n_cmd/n_cmd_err)のextern宣言を追加（D-9本体）
+550	553	21	ADD	D-14	p4sdio_host.h 側: R5 計数 4 本の extern 宣言
+554	555	21	ADD	D-6	p4sdio_puts/p4sdio_put_kv のextern宣言を追加
+556	556	21	ADD	D-9	p4sdio_clic_line のextern宣言を追加
+557	557	21	CTX		#endif（ヘッダガード閉じ）、両側同一

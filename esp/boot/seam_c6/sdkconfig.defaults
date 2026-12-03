@@ -1,0 +1,20 @@
+#  seam-C6: 実 ESP-IDF 2nd-stage bootloader ＋ partition-table を建てるためだけの設定。
+#  アプリ(main/stub_main.c)は焼かない。段2（2026-09-13）。
+CONFIG_IDF_TARGET="esp32c6"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+#  P4 の CONFIG_ESP32P4_SELECTS_REV_* に相当するチップリビジョン制約は C6 には無い
+#  （brief より。M5NanoC6 実機は ESP32-C6FH4 revision v0.2、IDF v5.5.4 既定の
+#  最小リビジョンで弾かれない）。
+
+#  **必須**: bootloader が仕込む RTC WDT を無効化する。
+#  IDF アプリならアプリ起動後に自分で止めるが、FMP3 は止めない＝
+#  有効のままだとリブートループになる（P4 版と同じ理由）。
+CONFIG_BOOTLOADER_WDT_ENABLE=n
+
+#  コンソールは内蔵 USB-Serial/JTAG（書込みと同じポート）。bootloader のログもここへ出る。
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

@@ -1,0 +1,16 @@
+[submodule "esp-idf"]
+	path = esp-idf
+	url = https://github.com/espressif/esp-idf.git
+	shallow = true
+[submodule "fmp3_core"]
+	path = fmp3/fmp3_core
+	url = https://github.com/toppers/fmp3_core.git
+	branch = main
+[submodule "m5/M5GFX"]
+	path = m5/M5GFX
+	url = https://github.com/m5stack/M5GFX.git
+	shallow = true
+[submodule "m5/M5Unified"]
+	path = m5/M5Unified
+	url = https://github.com/m5stack/M5Unified.git
+	shallow = true

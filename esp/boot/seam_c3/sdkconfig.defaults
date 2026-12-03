@@ -1,0 +1,20 @@
+#  seam-C3: 実 ESP-IDF 2nd-stage bootloader ＋ partition-table を建てるためだけの設定。
+#  アプリ(main/stub_main.c)は焼かない。型は esp/boot/seam_c6/sdkconfig.defaults。
+CONFIG_IDF_TARGET="esp32c3"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+#  チップリビジョン制約は C3 でも既定のままにする（M5Stamp-C3 実機は
+#  ESP32-C3 QFN32 revision v0.3＝段3 の esptool chip_id 実測。IDF v5.5.4 既定の
+#  最小リビジョンで弾かれない）。
+
+#  **必須**: bootloader が仕込む RTC WDT を無効化する。
+#  IDF アプリならアプリ起動後に自分で止めるが、FMP3 は止めない＝
+#  有効のままだとリブートループになる（P4 版と同じ理由）。
+CONFIG_BOOTLOADER_WDT_ENABLE=n
+
+#  コンソールは内蔵 USB-Serial/JTAG（書込みと同じポート）。bootloader のログもここへ出る。
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

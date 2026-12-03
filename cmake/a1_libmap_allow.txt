@@ -1,0 +1,71 @@
+#  リンクされる .a の「キュー写像先」規則（A-6・2026-08-03・T-5）
+#
+#  読むのは cmake/a1_libmap_audit.sh（cmake/a1_xip_build.cmake の link_xip() から
+#  a1_dupsym_audit() の隣で毎リンク実行される）。書式は 1 行 1 規則、'#' 以降コメント。
+#
+#      allow   <書庫の basename>            … esp_shim_queue_* 参照を許す
+#      require <書庫の basename> <記号>     … その書庫が必ず持つべき未定義参照
+#
+#  ------------------------------------------------------------------
+#  登録の規則（cmake/a1_dupsym_allow.txt と同じ流儀。緩めると監査が fail-open）
+#  ------------------------------------------------------------------
+#  1. **「今 FAIL するから」では allow を足さない。** その書庫のキューが
+#     **どの経路で使われるか**（ISR から受信するか）を実際に読んでから書く。
+#  2. **根拠をこのファイルに書く**（どのソース・なぜ安全か）。
+#  3. allow は「その書庫が ISR からキュー受信しない」ことの主張であって、
+#     「esp_shim_queue_* が ISR 安全になった」ことの主張ではない。
+#
+#  ------------------------------------------------------------------
+#  実測（2026-08-03・A-6 着手時点。生ログ:
+#    非公開作業記録/20260803-t5-audio-and-checks/logs/a6-libmap-state-before.txt）
+#  ------------------------------------------------------------------
+#    esp/lib/sdspi_esp32_espidf/libsdspi.a    m5_que_* 6 件 / esp_shim_queue_* 0 件  ← 正
+#    esp/lib/sdspi_esp32s3_espidf/libsdspi.a  m5_que_* 0 件 / esp_shim_queue_* 6 件  ← 古い
+#    esp/lib/i2s_esp32s3_espidf/libi2s.a      m5_que_* 0 件 / esp_shim_queue_* 8 件  ← 古い
+#    esp/lib/bt_esp32s3_espidf/libbt_hal.a    esp_shim_queue_* 6 件                  ← 例外（下記）
+#    wpa/lwip/psram/blob 各書庫                esp_shim_queue_* 0 件
+#  S3 の sdspi/i2s の 2 本は 2026-08-03 の写し替え（m5/compat/freertos/queue.h の
+#    分岐廃止）より**前**に作られた書庫で、seam-s3-m5-factory がそれをリンクしていた。
+#    ＝A-6 が指摘した「古い .a を使い回す」現行犯であり、本監査の初回実行で発火した。
+
+#  ------------------------------------------------------------------
+#  libbt_hal.a — 2026-08-04 に **allow を撤回した**（例外ではなくなった）
+#  ------------------------------------------------------------------
+#  かつてここには `allow libbt_hal.a` が在り、理由はこう書いてあった:
+#    「BT 系統は `esp/bt/stub/include/freertos/` を通り、写像先は `esp_shim_queue_*`。
+#      ISR 受信は T-3 の 3 値 API `esp_shim_queue_recv_from_isr()` へ写してあるので
+#      『取れなかった』を『空』に畳まない。⇒ H4 と同型の欠陥は塞いである。」
+#  **その主張は「畳まない」までしか言えていなかった。**T-3 が新設した 3 値 API は
+#    診断を出すだけで、写像先は依然 DTQ（`prcv_dtq`＝タスク文脈専用）であり、
+#    **ISR からの受信は 100% 失敗し続けていた**（`esp_shim_isr_ctx.c` 冒頭が
+#    「この修正で直らないこと」として自ら明記している）。
+#
+#  2026-08-04（`非公開作業記録/20260804-bthal-ring/`）: `esp/bt/stub/include/freertos/queue.h`
+#    の写像先を **`esp_shim_ring_*`（`esp/shim/esp_shim_ring.c`＝シム所有リング・
+#    SIL 排他・ISR 安全）へ無条件で移した**。⇒ 本書庫はもう `esp_shim_queue_*` を
+#    参照しない＝**例外である理由が消えた**。
+#  allow を残すと「DTQ を参照していても通る」＝退行の検出を自ら殺すので撤回する。
+#
+#  `esp_shim_ring_recv` は `xQueueReceive`／`xQueueReceiveFromISR` 双方の写像先
+#    （`esp/bt/hal/bt.c:1067,1073` の `queue_recv{,_from_isr}_wrapper` が呼ぶ）。
+#    sdspi/i2s に対する `esp_shim_ring_recv` と同じ位置づけである
+#    （2026-08-15 の段2 より前は sdspi/i2s だけ `m5_que_recv` を要求していた）。
+require libbt_hal.a esp_shim_ring_recv
+
+#  ------------------------------------------------------------------
+#  ESP-IDF ドライバ書庫は esp_shim_ring_* へ写っていること（禁止だけでは足りない）
+#  ------------------------------------------------------------------
+#  禁止規則（esp_shim_queue_* を参照しない）だけだと「キューを 1 つも参照しない
+#    別物の .a に化けた」を見逃す。**在るべき参照が在ること**も要求する。
+#  esp_shim_ring_recv は `xQueueReceive`/`xQueueReceiveFromISR` の写像先
+#  （m5/compat/freertos/queue.h の M5_QUE_FN）。SPI マスタ ISR（spi_master.c:1066,1070）と
+#  I2S（i2s_common.c:639,679,724,769）が実際に呼ぶ。
+#
+#  2026-08-15（BL-G-3 段2・リング一本化）: 要求記号を `m5_que_recv` から
+#    `esp_shim_ring_recv` へ更新した。m5 系統の写像先を BT 系統と同じ
+#    `esp/shim/esp_shim_ring.c` へ寄せ、`m5_que_*` の実装を撤去したため。
+#    **この検査は実際に発火した**——.a を作り直す前に建てたら
+#    `seam-s3-m5-factory`/`seam-lx6-m5-factory` が
+#    「libsdspi.a に m5_que_recv への未定義参照が無い」で落ちた（意図どおり）。
+require libsdspi.a esp_shim_ring_recv
+require libi2s.a   esp_shim_ring_recv

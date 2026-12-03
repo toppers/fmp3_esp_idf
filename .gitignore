@@ -1,0 +1,30 @@
+# ESP-IDF / build artifacts
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# editor / OS
+*.swp
+.DS_Store
+
+# FMP3 静的ライブラリのビルド成果物(step3/fmp_loader相当)
+fmp3_build/
+
+# Wi-Fi認証情報（ローカル専用、build_wifi_xip.shが読む。テンプレートは*.example）
+esp/boot/wifi_credentials.sh
+esp/boot/seam_s3/build/
+esp/boot/seam_s3/sdkconfig
+__pycache__/
+
+# 秘密の疑いがあるため redact_on_exit.sh / redact_secrets.sh が隔離した生ログ
+# （このPCにcredsが無くfail-closedで隔離されたもの含む）。RESULT.mdへ引用済み
+# の抜粋以外は生のまま commit しない（git add -N 等の事故防止、2026-08-06）。
+*.UNREDACTED
+esp/boot/seam_s3_lx7/build_*MB/
+esp/boot/seam_s3_lx7/build_*MB.cfg/
+
+# 実機の MAC 台帳（ローカル専用。台本は esp/boot/dut_registry.sh 経由で引く。
+# テンプレートは esp/boot/dut_macs.local.example。2026-11-19）
+esp/boot/dut_macs.local

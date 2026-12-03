@@ -1,0 +1,14 @@
+#  取込み物の repo 内基準（sha256）。自動生成: a1_p4_import_baseline.sh
+#  **手で編集しない。**採り直しは各監査台本の --record-baseline で行う。
+#  書式: <sha256>  <repo ルートからの相対パス>
+9a604c4f775d108fa7019f03304b46f96a3ebd5147da50e7054b6171ce939d20  esp/p4hosted/upstream/esp_hosted_os_abstraction.h
+0b1c053e0f1f1008fc94b5558fd85a2bc7c0f6b44a8eebe81a78a035f6a36cfe  esp/p4hosted/upstream/esp_hosted_header.h
+e310b9c7b1cda5153c1f5f89acbe238bbf8434bf94dfcdfa18aed5770f8039b9  esp/p4hosted/upstream/esp_hosted_interface.h
+48655157edf508955a7fa7b5941731f4f2a3863a1510da22485b1a937e07b95c  esp/p4hosted/upstream/esp_hosted_transport.h
+137dbd3eb3b6446bdf5b1f840b2389de106805b30b6e3fad80b696c3800de010  esp/p4hosted/upstream/esp_hosted_transport_init.h
+0a5f1359839a6d14d77ebcb57bffa5d0c20846c122424483264a593b7f5d2395  esp/p4hosted/upstream/sdio_reg.h
+de14d8ad05b157ed1dea13caaf054dd57b1c9a5cef586e5a679f2fcd3653d76f  esp/p4hosted/p4hosted_osi.h
+02952b207a20b916bb796084b1b4654e67e69a4d99c5eaf318808ffb289c26a8  esp/p4hosted/p4hosted_osi.c
+0db0b4ce5bafcf046df2ca169d8f658abf83349c75c1d79f25e86684dd772d54  esp/p4hosted/p4hosted_pools.c
+4044980b62ab98ef18d8ffe27033180482fadf273468b40da75c6c351ce1c37f  esp/p4hosted/p4hosted.cfg
+2771c22dfe852375a1e5f4e542cc4042f8a9d743350d27913c4110da1fe51e5f  esp/p4hosted/IMPORT_DIFF.txt

@@ -1,0 +1,28 @@
+# Wi-Fi blob / ROM リンカスクリプト / ビルド生成ライブラリ。いずれもコミットしない。
+#
+# 2026-07-20 実測で取得元を訂正した。従来ここには
+#     「取得元: ~/TOPPERS/ASP3CORE/asp3_esp_idf/hal/components/...（外部リポジトリ）」
+#   と書かれていたが、これは Direct Boot / 中間世代スクリプト時代の記述であり、
+#   現行の正準 seam ビルドには当てはまらない。現行の供給元は以下のとおり。
+#
+# ld/  … ROM リンカスクリプト。`scripts/setup_wifi_ld_links.sh` が
+#        esp-idf submodule の components/esp_rom/{esp32,esp32s3}/ld から symlink する。
+#        例外: esp32.rom.newlib-nano.blexip.ld は esp-idf に無い本リポジトリ固有版なので
+#          下の否定パターンで明示追跡する。populate スクリプトは追跡ファイルを触らない。
+#          （否定を効かせるため `ld/` ではなく `ld/*` と書く。ディレクトリ自体を除外すると
+#            配下ファイルの再包含は git の仕様上できない。）
+#
+# lib/ … **供給物ではなくビルド生成物**（populate 不要）。
+#        - wpa_esp32*_espidf / lwip_esp32*_espidf / bt_esp32s3_espidf などは
+#          esp/boot/build_{wpa_libs,mbedtls_tls,lwip_lib}_espidf_*.sh が
+#          $ESPIDF ソースから生成する。
+#        - Wi-Fi(net80211/pp/core/mesh)・coex・PHY・BT controller の各 blob は
+#          正準スクリプトが $ESPIDF/components/*/lib/<chip> を直接 -L 参照するため、
+#          そもそも esp/lib へコピーされない。
+#        - ここに残る esp32/, esp32s3/, phy_*, bt*, wpa/, lwip/ 等は旧世代スクリプト用の
+#          残置であり、正準ビルドは参照しない。
+#
+# fresh clone からの手順は docs/repository-structure.md「clone からビルドまで」参照。
+lib/
+ld/*
+!ld/esp32.rom.newlib-nano.blexip.ld

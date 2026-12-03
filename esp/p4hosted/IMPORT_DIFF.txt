@@ -1,0 +1,226 @@
+@@ -200,13 +200,19 @@
+ extern void hosted_pool_unlock_mempool(void *lock_handle);
+ extern void hosted_pool_destroy_lock_mempool(void *lock_handle);
+ #endif
++#ifndef P4HOSTED_SDIO_WAIT_CAP_MS
++#define P4HOSTED_SDIO_WAIT_CAP_MS 100U
++#endif
++extern volatile uint32_t p4hosted_n_wait_call;
++extern volatile uint32_t p4hosted_n_wait_ok;
++extern volatile uint32_t p4hosted_n_wait_tmout;
++extern volatile uint32_t p4hosted_n_wait_err;
++extern volatile uint32_t p4hosted_n_wait_capped;
++extern volatile uint32_t p4hosted_n_event_post_unwired;
+ extern void p4hosted_osi_init(void);
+ extern void hosted_pool_task_trampoline(EXINF exinf);
+ extern void hosted_pool_alarm_trampoline(EXINF exinf);
+ extern void hosted_pool_timer_dispatch_task(EXINF exinf);
+-#define INTNO_CROSSCORE_FROM_CPU0 UINT_C(17)
+-#define INTPRI_CROSSCORE_FROM_CPU0 (-4)
+-extern void fmp3_crosscore_ack_isr(EXINF exinf);
+ #ifdef __cplusplus
+ }
+ #endif
+@@ -218,6 +224,9 @@
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include "p4sdio_host.h"
++#include "p4sdio_pins.h"
++#include "p4sdio_board.h"
++#include "generated/hosted_vtable_contract.h"
+ struct hosted_config_t g_h = HOSTED_CONFIG_INIT_DEFAULT();
+ static void *
+ hosted_osi_memcpy(void *dest, const void *src, uint32_t size)
+@@ -400,30 +409,23 @@
+ (void) ctx;
+ return RET_OK;
+ }
+-#ifndef ESP_ERR_T_DECLARED
+-#define ESP_ERR_T_DECLARED
+-typedef int32_t esp_err_t;
+-#endif
+-#ifndef TICK_TYPE_T_DECLARED
+-#define TICK_TYPE_T_DECLARED
+-typedef uint32_t TickType_t;
+-#endif
+-extern esp_err_t esp_event_post(esp_event_base_t event_base, int32_t event_id,
+-const void *event_data, size_t event_data_size, TickType_t ticks_to_wait);
+-extern const char *WIFI_EVENT;
++volatile uint32_t p4hosted_n_event_post_unwired;
+ static int
+ hosted_osi_event_wifi_post(int32_t event_id, void *event_data, size_t event_data_size,
+ uint32_t ticks_to_wait)
+ {
+-return (int) esp_event_post(WIFI_EVENT, event_id, event_data, event_data_size,
+-(TickType_t) ticks_to_wait);
++(void) event_id; (void) event_data; (void) event_data_size; (void) ticks_to_wait;
++p4hosted_n_event_post_unwired++;
++return RET_FAIL;
+ }
+ static int
+ hosted_osi_event_post(esp_event_base_t event_base, int32_t event_id, void *event_data,
+ size_t event_data_size, uint32_t ticks_to_wait)
+ {
+-return (int) esp_event_post(event_base, event_id, event_data, event_data_size,
+-(TickType_t) ticks_to_wait);
++(void) event_base; (void) event_id; (void) event_data;
++(void) event_data_size; (void) ticks_to_wait;
++p4hosted_n_event_post_unwired++;
++return RET_FAIL;
+ }
+ #define HOSTED_PRINTF_RING_SLOTS 8
+ #define HOSTED_PRINTF_RING_WIDTH 128
+@@ -462,7 +464,9 @@
+ (format != NULL) ? format : "", ap);
+ va_end(ap);
+ }
+-syslog(prio, "%s", buf);
++(void) prio;
++p4sdio_puts(buf);
++p4sdio_puts("\n");
+ }
+ static void
+ hosted_osi_hosted_init_hook(void)
+@@ -470,13 +474,18 @@
+ }
+ #define SDIO_OSI_ADDR_MASK 0x3FFU
+ #define SDIO_OSI_FUNC 1U
++volatile uint32_t p4hosted_n_wait_call;
++volatile uint32_t p4hosted_n_wait_ok;
++volatile uint32_t p4hosted_n_wait_tmout;
++volatile uint32_t p4hosted_n_wait_err;
++volatile uint32_t p4hosted_n_wait_capped;
+ static int
+ hosted_osi_sdio_card_init(void *ctx, bool show_config)
+ {
+ ER ercd;
+ (void) ctx; (void) show_config;
+ p4sdio_board_slave_reset();
+-ercd = p4sdio_card_init(20000U);
++ercd = p4sdio_card_init(P4SDIO_FREQ_KHZ);
+ return (ercd == E_OK) ? RET_OK : RET_FAIL;
+ }
+ static int
+@@ -575,14 +584,22 @@
+ (void) ctx;
+ {
+ uint32_t ms = ticks_to_wait;
+-if (ms == 0xFFFFFFFFU || ms > 100U) {
+-ms = 100U;
++if (ms == 0xFFFFFFFFU || ms > P4HOSTED_SDIO_WAIT_CAP_MS) {
++ms = P4HOSTED_SDIO_WAIT_CAP_MS;
++p4hosted_n_wait_capped++;
+ }
++p4hosted_n_wait_call++;
+ ercd = p4sdio_wait_int(ms);
+ }
+-if (ercd == E_OK || ercd == E_TMOUT) {
++if (ercd == E_OK) {
++p4hosted_n_wait_ok++;
++return RET_OK;
++}
++if (ercd == E_TMOUT) {
++p4hosted_n_wait_tmout++;
+ return RET_OK;
+ }
++p4hosted_n_wait_err++;
+ return RET_FAIL;
+ }
+ static int
+@@ -670,13 +687,6 @@
+ ._h_start_host_power_save_hal_impl = hosted_osi_start_host_power_save,
+ ._h_event_post = hosted_osi_event_post,
+ };
+-#define HP_SYSTEM_CPU_INT_FROM_CPU_0_REG_ADDR UINT_C(0x500E5010)
+-void
+-fmp3_crosscore_ack_isr(EXINF exinf)
+-{
+-(void) exinf;
+-sil_wrw_mem((uint32_t *) HP_SYSTEM_CPU_INT_FROM_CPU_0_REG_ADDR, 0U);
+-}
+ void
+ p4hosted_osi_init(void)
+ {
+@@ -774,6 +784,36 @@
+ #ifndef HOSTED_TMR_DTQ
+ #define HOSTED_TMR_DTQ 25
+ #endif
++extern void p4sdio_puts(const char *s);
++volatile uint32_t p4hosted_n_thread_act_ok;
++volatile uint32_t p4hosted_n_thread_act_fail;
++volatile uint32_t p4hosted_n_thread_pool_full;
++static void
++p4hosted_pools_puts(const char *s)
++{
++p4sdio_puts(s);
++}
++static void
++p4hosted_pools_putd(int_t v)
++{
++char buf[12];
++int i = (int) sizeof(buf) - 1;
++uint32_t u;
++buf[i] = '\0';
++if (v < 0) {
++u = (uint32_t) (-v);
++} else {
++u = (uint32_t) v;
++}
++do {
++buf[--i] = (char) ('0' + (u % 10U));
++u /= 10U;
++} while (u != 0U && i > 1);
++if (v < 0) {
++buf[--i] = '-';
++}
++p4sdio_puts(&buf[i]);
++}
+ typedef struct {
+ bool_t used;
+ ID tskid;
+@@ -872,9 +912,28 @@
+ }
+ unl_mtx(HOSTED_POOL_META_MTX);
+ if (slot == NULL) {
++p4hosted_n_thread_pool_full++;
++p4hosted_pools_puts("hosted_pool: D-9 thread_create: プール枯渇（NULL を返す）\n");
++return NULL;
++}
++{
++ER ercd = act_tsk(slot->tskid);
++if (ercd != E_OK) {
++p4hosted_n_thread_act_fail++;
++p4hosted_pools_puts("hosted_pool: D-9 act_tsk failed tskid=");
++p4hosted_pools_putd((int_t) slot->tskid);
++p4hosted_pools_puts(" ercd=");
++p4hosted_pools_putd((int_t) ercd);
++p4hosted_pools_puts(" (スレッドは走らない。NULL を返す)\n");
++loc_mtx(HOSTED_POOL_META_MTX);
++slot->used = false;
++slot->start_routine = NULL;
++slot->arg = NULL;
++unl_mtx(HOSTED_POOL_META_MTX);
+ return NULL;
+ }
+-(void) act_tsk(slot->tskid);
++p4hosted_n_thread_act_ok++;
++}
+ return (void *) slot;
+ }
+ int
+@@ -1407,15 +1466,6 @@
+ #include "p4hosted_osi.h"
+ #include "p4sdio_host.h"
+ CLASS(CLS_PRC1) {
+-CRE_SEM(P4SDIO_SEM_EVT, { TA_NULL, 0, 1 });
+-CRE_SEM(P4SDIO_SEM_IO, { TA_NULL, 0, 1 });
+-CRE_MTX(P4SDIO_MTX, { TA_NULL });
+-CFG_INT(INTNO_SDMMC, { TA_ENAINT, INTPRI_SDMMC });
+-CRE_ISR(ISR_SDMMC, { TA_NULL, 0, INTNO_SDMMC, fmp3_sdmmc_isr, 1 });
+-CFG_INT(INTNO_CROSSCORE_FROM_CPU0, { TA_ENAINT, INTPRI_CROSSCORE_FROM_CPU0 });
+-CRE_ISR(ISR_CROSSCORE_FROM_CPU0, { TA_NULL, 0, INTNO_CROSSCORE_FROM_CPU0, fmp3_crosscore_ack_isr, 1 });
+-}
+-CLASS(CLS_PRC1) {
+ CRE_TSK(HOSTED_TSK1, { TA_NULL, 0, hosted_pool_task_trampoline,
+ HOSTED_POOL_TASK_PRI_DEFAULT, HOSTED_POOL_TASK_STACK_SIZE, NULL });
+ CRE_TSK(HOSTED_TSK2, { TA_NULL, 1, hosted_pool_task_trampoline,
